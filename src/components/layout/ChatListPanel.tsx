@@ -8,6 +8,7 @@ import { Delete02Icon, Search01Icon, Notification02Icon, FileImportIcon } from "
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useLanguage } from '@/lib/i18n';
 import {
   Tooltip,
   TooltipContent,
@@ -21,11 +22,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { usePanel } from "@/hooks/usePanel";
 import { ConnectionStatus } from "./ConnectionStatus";
 import { ImportSessionDialog } from "./ImportSessionDialog";
-import { useLanguage } from "@/lib/i18n";
+import { PlusIcon } from "@/components/icons/CustomIcons";
+import { useAuth } from "@/contexts/AuthContext";
 import type { ChatSession } from "@/types";
 
 interface ChatListPanelProps {
@@ -88,7 +97,8 @@ export function ChatListPanel({ open }: ChatListPanelProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { streamingSessionId, pendingApprovalSessionId } = usePanel();
-  const { locale, t } = useLanguage();
+  const { t } = useLanguage();
+  const { user } = useAuth();
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [hoveredSession, setHoveredSession] = useState<string | null>(null);
   const [deletingSession, setDeletingSession] = useState<string | null>(null);
@@ -177,8 +187,8 @@ export function ChatListPanel({ open }: ChatListPanelProps) {
 
   return (
     <aside className="hidden h-full w-60 shrink-0 flex-col overflow-hidden bg-sidebar lg:flex">
-      {/* Header - extra top padding for macOS traffic lights */}
-      <div className="flex h-12 shrink-0 items-center justify-between px-3 mt-5 pl-6">
+      {/* Header */}
+      <div className="flex h-14 shrink-0 items-center justify-between px-3 mt-5 pl-6">
         <span className="text-[13px] font-semibold tracking-tight text-sidebar-foreground">
           {t("chat.title")}
         </span>
@@ -234,7 +244,7 @@ export function ChatListPanel({ open }: ChatListPanelProps) {
                   <span className="px-2.5 py-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/60">
                     {group}
                   </span>
-                  <div className="mt-1 flex flex-col gap-1">
+                  <div className="mt-1.5 flex flex-col gap-2">
                     {groupSessions.map((session) => {
                       const isActive = pathname === `/chat/${session.id}`;
                       const isHovered = hoveredSession === session.id;
@@ -253,57 +263,73 @@ export function ChatListPanel({ open }: ChatListPanelProps) {
                           <Link
                             href={`/chat/${session.id}`}
                             className={cn(
-                              "flex flex-col gap-0.5 rounded-lg px-2.5 py-2 transition-all duration-150",
+                              "relative flex flex-col gap-2 rounded-xl p-3 transition-all duration-200 border shadow-sm",
                               isActive
-                                ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                                : "text-sidebar-foreground hover:bg-accent/50"
+                                ? "bg-sidebar-accent border-sidebar-accent-foreground/20 shadow-md"
+                                : "bg-card/50 border-border/60 hover:bg-card hover:border-border hover:shadow-md"
                             )}
                           >
-                            <div className="flex items-center gap-1.5 min-w-0">
+                            {/* Title Row */}
+                            <div className="flex items-start gap-2 min-w-0">
                               {/* Streaming pulse indicator */}
                               {isSessionStreaming && (
-                                <span className="relative flex h-2 w-2 shrink-0">
+                                <span className="relative flex h-2 w-2 shrink-0 mt-1">
                                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" />
                                   <span className="relative inline-flex h-2 w-2 rounded-full bg-green-500" />
                                 </span>
                               )}
-                              <span className="line-clamp-2 text-[13px] font-medium leading-tight break-all">
+                              <span className="flex-1 line-clamp-2 text-[13px] font-semibold leading-snug break-all">
                                 {session.title}
                               </span>
                               {/* Approval reminder */}
                               {needsApproval && (
-                                <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-amber-500/10">
+                                <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-amber-500/10 mt-0.5">
                                   <HugeiconsIcon icon={Notification02Icon} className="h-2.5 w-2.5 text-amber-500" />
                                 </span>
                               )}
                             </div>
-                            <div className="flex items-center gap-1.5 min-w-0">
+
+                            {/* Meta Info Row */}
+                            <div className="flex items-center gap-2 flex-wrap">
                               {/* Mode badge */}
-                              <span className={cn("text-[9px] px-1 py-0.5 rounded font-medium leading-none shrink-0", badgeCfg.className)}>
+                              <span className={cn(
+                                "text-[9px] px-1.5 py-0.5 rounded-md font-medium leading-none shrink-0 border",
+                                isActive
+                                  ? badgeCfg.className.replace("bg-", "bg-").replace("text-", "text-") + " border-current/20"
+                                  : badgeCfg.className
+                              )}>
                                 {t(`chat.${badgeCfg.labelKey}`)}
                               </span>
+
                               {session.project_name && (
-                                <span className="truncate text-[10px] text-muted-foreground/50">
-                                  {session.project_name}
-                                </span>
+                                <>
+                                  <span className="truncate text-[10px] text-muted-foreground/70 max-w-[120px]">
+                                    {session.project_name}
+                                  </span>
+                                  <span className="text-muted-foreground/30 text-[10px]">
+                                    ·
+                                  </span>
+                                </>
                               )}
-                              {session.project_name && (
-                                <span className="text-muted-foreground/30 text-[10px]">
-                                  ·
-                                </span>
-                              )}
-                              <span className="text-[10px] text-muted-foreground/40 shrink-0">
+                              <span className="text-[10px] text-muted-foreground/50 shrink-0">
                                 {formatRelativeTime(session.updated_at, t)}
                               </span>
                             </div>
+
+                            {/* Hover effect overlay */}
+                            {isActive && (
+                              <div className="absolute inset-0 rounded-xl bg-gradient-to-r from-primary/5 to-transparent pointer-events-none" />
+                            )}
                           </Link>
+
+                          {/* Delete button */}
                           {(isHovered || isDeleting) && (
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <Button
                                   variant="ghost"
                                   size="icon-xs"
-                                  className="absolute right-1 top-2 text-muted-foreground/60 hover:text-destructive"
+                                  className="absolute right-2 top-2 h-6 w-6 rounded-md bg-background/80 backdrop-blur-sm text-muted-foreground/60 hover:text-destructive hover:bg-destructive/10 shadow-sm border border-border/50"
                                   onClick={(e) =>
                                     handleDeleteSession(e, session.id)
                                   }
@@ -328,6 +354,24 @@ export function ChatListPanel({ open }: ChatListPanelProps) {
               );
             })
           )}
+        </div>
+
+        {/* Floating New Chat Button */}
+        <div className="sticky bottom-0 mt-2 flex justify-center pb-2">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                asChild
+                className="h-10 w-full gap-2 shadow-lg hover:shadow-xl transition-all duration-200 bg-primary hover:bg-primary/90 text-primary-foreground"
+              >
+                <Link href="/chat">
+                  <PlusIcon className="h-4 w-4" />
+                  <span className="text-xs font-medium">{t("common.newChat")}</span>
+                </Link>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right">{t("common.newChat")}</TooltipContent>
+          </Tooltip>
         </div>
       </ScrollArea>
 

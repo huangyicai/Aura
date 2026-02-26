@@ -6,14 +6,6 @@ import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { IconSvgElement } from "@hugeicons/react";
-import {
-  Message02Icon,
-  PlusSignIcon,
-  GridIcon,
-  Settings02Icon,
-  Moon02Icon,
-  Sun02Icon,
-} from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -23,6 +15,23 @@ import {
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n";
 import { LanguageToggle } from "./LanguageToggle";
+import { useAuth } from "@/contexts/AuthContext";
+import {
+  ChatIcon,
+  ExtensionsIcon,
+  SettingsIcon,
+  PlusIcon,
+  MoonIcon,
+  SunIcon,
+  LogoutIcon,
+} from "@/components/icons/CustomIcons";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 interface NavRailProps {
   chatListOpen: boolean;
@@ -32,9 +41,9 @@ interface NavRailProps {
 }
 
 const navItems = [
-  { href: "/chat", labelKey: "common.newChat", icon: Message02Icon },
-  { href: "/extensions", labelKey: "common.plugins", icon: GridIcon },
-  { href: "/settings", labelKey: "common.settings", icon: Settings02Icon },
+  { href: "/chat", labelKey: "common.newChat", icon: ChatIcon },
+  { href: "/extensions", labelKey: "common.plugins", icon: ExtensionsIcon },
+  { href: "/settings", labelKey: "common.settings", icon: SettingsIcon },
 ] as const;
 
 export function NavRail({ chatListOpen, onToggleChatList, hasUpdate, skipPermissionsActive }: NavRailProps) {
@@ -42,35 +51,82 @@ export function NavRail({ chatListOpen, onToggleChatList, hasUpdate, skipPermiss
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const { t } = useLanguage();
+  const { logout, user } = useAuth();
   const [mounted, setMounted] = useState(false);
   const isChatRoute = pathname === "/chat" || pathname.startsWith("/chat/");
+
+  const handleLogout = async () => {
+    try {
+      // 调用登出 API 清除 cookie
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch (error) {
+      console.error("Logout error:", error);
+    }
+    // 清除本地状态
+    logout();
+    router.push("/login");
+  };
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
   return (
-    <aside className="flex w-14 shrink-0 flex-col items-center bg-sidebar pb-3 pt-10">
-      {/* New Chat */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            asChild
-            variant="ghost"
-            size="icon"
-            className="mb-2 h-9 w-9"
-          >
-            <Link href="/chat">
-              <HugeiconsIcon icon={PlusSignIcon} className="h-4 w-4" />
-              <span className="sr-only">{t("common.newChat")}</span>
-            </Link>
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="right">{t("common.newChat")}</TooltipContent>
-      </Tooltip>
-
-      {/* Divider */}
-      <div className="mx-auto mb-2 h-px w-6 bg-border/50" />
+    <aside className="flex w-14 shrink-0 flex-col items-center bg-sidebar pb-3 pt-4">
+      {/* Aura Logo with Dropdown */}
+      <div className="mb-6">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-12 w-12 rounded-xl hover:bg-transparent"
+            >
+              <img
+                src="/aura-logo.svg"
+                alt="Aura"
+                className="h-8 w-8"
+              />
+              <span className="sr-only">Aura 菜单</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" side="right" className="w-56">
+            <div className="flex items-center gap-3 px-3 py-3 border-b">
+              <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                <span className="text-sm font-bold text-primary">
+                  {user?.name?.charAt(0).toUpperCase() || 'U'}
+                </span>
+              </div>
+              <div className="flex flex-col min-w-0">
+                <span className="text-sm font-medium truncate">{user?.name || '用户'}</span>
+                <span className="text-xs text-muted-foreground truncate">@{user?.username || 'user'}</span>
+              </div>
+            </div>
+            <DropdownMenuItem
+              onClick={() => router.push('/profile')}
+              className="gap-2 cursor-pointer"
+            >
+              <span className="text-base">👤</span>
+              <span>{t("menu.profile")}</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => router.push('/usage')}
+              className="gap-2 cursor-pointer"
+            >
+              <span className="text-base">📊</span>
+              <span>{t("menu.usage")}</span>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={handleLogout}
+              className="gap-2 cursor-pointer text-destructive focus:text-destructive"
+            >
+              <span className="text-base">🚪</span>
+              <span>{t("menu.logout")}</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
 
       {/* Nav icons */}
       <nav className="flex flex-1 flex-col items-center gap-1">
@@ -90,7 +146,7 @@ export function NavRail({ chatListOpen, onToggleChatList, hasUpdate, skipPermiss
                     variant="ghost"
                     size="icon"
                     className={cn(
-                      "h-9 w-9",
+                      "h-10 w-10",
                       isActive && "bg-sidebar-accent text-sidebar-accent-foreground"
                     )}
                     onClick={() => {
@@ -103,7 +159,7 @@ export function NavRail({ chatListOpen, onToggleChatList, hasUpdate, skipPermiss
                       }
                     }}
                   >
-                    <HugeiconsIcon icon={item.icon} className="h-4 w-4" />
+                    <item.icon className="h-5 w-5" />
                     <span className="sr-only">{t(item.labelKey)}</span>
                   </Button>
                 ) : (
@@ -113,12 +169,12 @@ export function NavRail({ chatListOpen, onToggleChatList, hasUpdate, skipPermiss
                       variant="ghost"
                       size="icon"
                       className={cn(
-                        "h-9 w-9",
+                        "h-10 w-10",
                         isActive && "bg-sidebar-accent text-sidebar-accent-foreground"
                       )}
                     >
                       <Link href={item.href}>
-                        <HugeiconsIcon icon={item.icon} className="h-4 w-4" />
+                        <item.icon className="h-5 w-5" />
                         <span className="sr-only">{t(item.labelKey)}</span>
                       </Link>
                     </Button>
@@ -134,7 +190,7 @@ export function NavRail({ chatListOpen, onToggleChatList, hasUpdate, skipPermiss
         })}
       </nav>
 
-      {/* Bottom: skip-permissions indicator + language + theme toggle */}
+      {/* Bottom: skip-permissions indicator + language + theme toggle + logout */}
       <div className="mt-auto flex flex-col items-center gap-2">
         {skipPermissionsActive && (
           <Tooltip>
@@ -151,26 +207,42 @@ export function NavRail({ chatListOpen, onToggleChatList, hasUpdate, skipPermiss
         )}
         <LanguageToggle />
         {mounted && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-                className="h-8 w-8"
-              >
-                {theme === "dark" ? (
-                  <HugeiconsIcon icon={Sun02Icon} className="h-4 w-4" />
-                ) : (
-                  <HugeiconsIcon icon={Moon02Icon} className="h-4 w-4" />
-                )}
-                <span className="sr-only">{t("theme.toggle")}</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="right">
-              {theme === "dark" ? t("theme.light") : t("theme.dark")}
-            </TooltipContent>
-          </Tooltip>
+          <>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                  className="h-8 w-8"
+                >
+                  {theme === "dark" ? (
+                    <SunIcon className="h-4 w-4" />
+                  ) : (
+                    <MoonIcon className="h-4 w-4" />
+                  )}
+                  <span className="sr-only">{t("theme.toggle")}</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="right">
+                {theme === "dark" ? t("theme.light") : t("theme.dark")}
+              </TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={handleLogout}
+                  className="h-8 w-8"
+                >
+                  <LogoutIcon className="h-4 w-4" />
+                  <span className="sr-only">登出</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="right">登出</TooltipContent>
+            </Tooltip>
+          </>
         )}
       </div>
     </aside>

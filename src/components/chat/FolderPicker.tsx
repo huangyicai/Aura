@@ -73,7 +73,9 @@ export function FolderPicker({ open, onOpenChange, onSelect, initialPath }: Fold
 
   useEffect(() => {
     if (open) {
-      browse(initialPath || undefined);
+      // 默认打开限制的基础路径
+      const restrictedBase = '/Users/locket/Documents/loctek';
+      browse(initialPath || restrictedBase);
     }
   }, [open, initialPath, browse]);
 

@@ -3,6 +3,15 @@ import path from 'path';
 import crypto from 'crypto';
 import type { ChatSession, Message, SettingsMap, TaskItem, TaskStatus, ApiProvider, CreateProviderRequest, UpdateProviderRequest } from '@/types';
 
+export interface User {
+  id: string;
+  username: string;
+  password: string;
+  name: string;
+  created_at: string;
+  is_active: number;
+}
+
 const dataDir = process.env.CLAUDE_GUI_DATA_DIR || path.join(require('os').homedir(), '.aura');
 const DB_PATH = path.join(dataDir, 'aura.db');
 
@@ -57,6 +66,15 @@ export function getDb(): Database.Database {
 
 function initDb(db: Database.Database): void {
   db.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      username TEXT NOT NULL UNIQUE,
+      password TEXT NOT NULL,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      is_active INTEGER NOT NULL DEFAULT 1
+    );
+
     CREATE TABLE IF NOT EXISTS chat_sessions (
       id TEXT PRIMARY KEY,
       title TEXT NOT NULL DEFAULT 'New Chat',
@@ -120,6 +138,36 @@ function initDb(db: Database.Database): void {
 }
 
 function migrateDb(db: Database.Database): void {
+  // Ensure users table exists
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      username TEXT NOT NULL UNIQUE,
+      password TEXT NOT NULL,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      is_active INTEGER NOT NULL DEFAULT 1
+    );
+  `);
+
+  // Insert default users if the table is empty
+  const userCount = db.prepare('SELECT COUNT(*) as count FROM users').get() as { count: number };
+  if (userCount.count === 0) {
+    const now = new Date().toISOString().replace('T', ' ').split('.')[0];
+    const defaultUsers = [
+      { id: crypto.randomBytes(16).toString('hex'), username: 'admin', password: '123456', name: '管理员' },
+      { id: crypto.randomBytes(16).toString('hex'), username: 'user1', password: '123456', name: '用户一' },
+      { id: crypto.randomBytes(16).toString('hex'), username: 'user2', password: '123456', name: '用户二' },
+      { id: crypto.randomBytes(16).toString('hex'), username: 'user3', password: '123456', name: '用户三' },
+      { id: crypto.randomBytes(16).toString('hex'), username: 'user4', password: '123456', name: '用户四' },
+    ];
+
+    const insertUser = db.prepare('INSERT INTO users (id, username, password, name, created_at) VALUES (?, ?, ?, ?, ?)');
+    for (const user of defaultUsers) {
+      insertUser.run(user.id, user.username, user.password, user.name, now);
+    }
+  }
+
   const columns = db.prepare("PRAGMA table_info(chat_sessions)").all() as { name: string }[];
   const colNames = columns.map(c => c.name);
 
@@ -149,6 +197,27 @@ function migrateDb(db: Database.Database): void {
   }
   if (!colNames.includes('mode')) {
     db.exec("ALTER TABLE chat_sessions ADD COLUMN mode TEXT NOT NULL DEFAULT 'code'");
+  }
+  if (!colNames.includes('user_id')) {
+    db.exec("ALTER TABLE chat_sessions ADD COLUMN user_id TEXT NOT NULL DEFAULT ''");
+    // Create index for user_id
+    db.exec("CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON chat_sessions(user_id)");
+
+    // Migrate existing sessions to admin user
+    const adminUser = db.prepare("SELECT id FROM users WHERE username = 'admin' LIMIT 1").get() as { id: string } | undefined;
+    if (adminUser) {
+      const result = db.prepare("UPDATE chat_sessions SET user_id = ? WHERE user_id = ''").run(adminUser.id);
+      console.log(`[db] Migrated ${result.changes} existing sessions to admin user`);
+    }
+  } else {
+    // For existing databases that already have user_id column but may have empty values
+    const adminUser = db.prepare("SELECT id FROM users WHERE username = 'admin' LIMIT 1").get() as { id: string } | undefined;
+    if (adminUser) {
+      const result = db.prepare("UPDATE chat_sessions SET user_id = ? WHERE user_id = '' OR user_id IS NULL").run(adminUser.id);
+      if (result.changes > 0) {
+        console.log(`[db] Migrated ${result.changes} existing sessions to admin user`);
+      }
+    }
   }
 
   const msgColumns = db.prepare("PRAGMA table_info(messages)").all() as { name: string }[];
@@ -209,17 +278,24 @@ function migrateDb(db: Database.Database): void {
 // Session Operations
 // ==========================================
 
-export function getAllSessions(): ChatSession[] {
+export function getAllSessions(userId?: string): ChatSession[] {
   const db = getDb();
+  if (userId) {
+    return db.prepare('SELECT * FROM chat_sessions WHERE user_id = ? ORDER BY updated_at DESC').all(userId) as ChatSession[];
+  }
   return db.prepare('SELECT * FROM chat_sessions ORDER BY updated_at DESC').all() as ChatSession[];
 }
 
-export function getSession(id: string): ChatSession | undefined {
+export function getSession(id: string, userId?: string): ChatSession | undefined {
   const db = getDb();
+  if (userId) {
+    return db.prepare('SELECT * FROM chat_sessions WHERE id = ? AND user_id = ?').get(id, userId) as ChatSession | undefined;
+  }
   return db.prepare('SELECT * FROM chat_sessions WHERE id = ?').get(id) as ChatSession | undefined;
 }
 
 export function createSession(
+  userId: string,
   title?: string,
   model?: string,
   systemPrompt?: string,
@@ -233,10 +309,10 @@ export function createSession(
   const projectName = path.basename(wd);
 
   db.prepare(
-    'INSERT INTO chat_sessions (id, title, created_at, updated_at, model, system_prompt, working_directory, sdk_session_id, project_name, status, mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-  ).run(id, title || 'New Chat', now, now, model || '', systemPrompt || '', wd, '', projectName, 'active', mode || 'code');
+    'INSERT INTO chat_sessions (id, title, created_at, updated_at, model, system_prompt, working_directory, sdk_session_id, project_name, status, mode, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).run(id, title || 'New Chat', now, now, model || '', systemPrompt || '', wd, '', projectName, 'active', mode || 'code', userId);
 
-  return getSession(id)!;
+  return getSession(id, userId)!;
 }
 
 export function deleteSession(id: string): boolean {
@@ -540,3 +616,59 @@ function registerShutdownHandlers(): void {
 }
 
 registerShutdownHandlers();
+
+// ==========================================
+// User Operations
+// ==========================================
+
+export function getAllUsers(): User[] {
+  const db = getDb();
+  return db.prepare('SELECT * FROM users WHERE is_active = 1 ORDER BY created_at ASC').all() as User[];
+}
+
+export function getUserByUsername(username: string): User | undefined {
+  const db = getDb();
+  return db.prepare('SELECT * FROM users WHERE username = ? AND is_active = 1').get(username) as User | undefined;
+}
+
+export function getUserById(id: string): User | undefined {
+  const db = getDb();
+  return db.prepare('SELECT * FROM users WHERE id = ? AND is_active = 1').get(id) as User | undefined;
+}
+
+export function createUser(username: string, password: string, name: string): User {
+  const db = getDb();
+  const id = crypto.randomBytes(16).toString('hex');
+  const now = new Date().toISOString().replace('T', ' ').split('.')[0];
+
+  db.prepare(
+    'INSERT INTO users (id, username, password, name, created_at, is_active) VALUES (?, ?, ?, ?, ?, 1)'
+  ).run(id, username, password, name, now);
+
+  return getUserById(id)!;
+}
+
+export function updateUserPassword(id: string, newPassword: string): boolean {
+  const db = getDb();
+  const result = db.prepare('UPDATE users SET password = ? WHERE id = ?').run(newPassword, id);
+  return result.changes > 0;
+}
+
+export function updateUser(id: string, updates: { name?: string; password?: string }): User | undefined {
+  const db = getDb();
+  const existing = getUserById(id);
+  if (!existing) return undefined;
+
+  const name = updates.name ?? existing.name;
+  const password = updates.password ?? existing.password;
+
+  db.prepare('UPDATE users SET name = ?, password = ? WHERE id = ?').run(name, password, id);
+
+  return getUserById(id);
+}
+
+export function deleteUser(id: string): boolean {
+  const db = getDb();
+  const result = db.prepare('UPDATE users SET is_active = 0 WHERE id = ?').run(id);
+  return result.changes > 0;
+}

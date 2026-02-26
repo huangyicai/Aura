@@ -2,9 +2,16 @@ import { NextRequest } from 'next/server';
 import { getAllSessions, createSession } from '@/lib/db';
 import type { CreateSessionRequest, SessionsResponse, SessionResponse } from '@/types';
 
-export async function GET() {
+// Helper function to get user ID from request
+function getUserIdFromRequest(request: NextRequest): string | null {
+  const userStr = request.headers.get('x-user-id');
+  return userStr || null;
+}
+
+export async function GET(request: NextRequest) {
   try {
-    const sessions = getAllSessions();
+    const userId = getUserIdFromRequest(request);
+    const sessions = getAllSessions(userId || undefined);
     const response: SessionsResponse = { sessions };
     return Response.json(response);
   } catch (error) {
@@ -16,8 +23,14 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    const userId = getUserIdFromRequest(request);
+    if (!userId) {
+      return Response.json({ error: '未登录' }, { status: 401 });
+    }
+
     const body: CreateSessionRequest = await request.json();
     const session = createSession(
+      userId,
       body.title,
       body.model,
       body.system_prompt,
