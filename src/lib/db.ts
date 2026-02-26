@@ -131,6 +131,23 @@ function initDb(db: Database.Database): void {
     CREATE INDEX IF NOT EXISTS idx_messages_created_at ON messages(created_at);
     CREATE INDEX IF NOT EXISTS idx_sessions_updated_at ON chat_sessions(updated_at);
     CREATE INDEX IF NOT EXISTS idx_tasks_session_id ON tasks(session_id);
+
+    CREATE TABLE IF NOT EXISTS requirements (
+      id TEXT PRIMARY KEY,
+      description TEXT NOT NULL,
+      version TEXT NOT NULL DEFAULT '',
+      file_path TEXT NOT NULL DEFAULT '',
+      file_type TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'partial', 'complete')),
+      execution_node TEXT NOT NULL DEFAULT '',
+      user_id TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_requirements_user_id ON requirements(user_id);
+    CREATE INDEX IF NOT EXISTS idx_requirements_status ON requirements(status);
   `);
 
   // Run migrations for existing databases
@@ -561,14 +578,84 @@ export function deactivateAllProviders(): void {
 }
 
 // ==========================================
-// Graceful Shutdown
+// Requirements Operations
 // ==========================================
 
-/**
- * Close the database connection gracefully.
- * In WAL mode, this ensures the WAL is checkpointed and the
- * -wal/-shm files are cleaned up properly.
- */
+export interface Requirement {
+  id: string;
+  description: string;
+  version: string;
+  file_path: string;
+  file_type: string;
+  status: 'pending' | 'partial' | 'complete';
+  execution_node: string;
+  user_id: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export function getAllRequirements(userId: string): Requirement[] {
+  const db = getDb();
+  return db.prepare('SELECT * FROM requirements WHERE user_id = ? ORDER BY created_at DESC').all(userId) as Requirement[];
+}
+
+export function getRequirement(id: string, userId: string): Requirement | undefined {
+  const db = getDb();
+  return db.prepare('SELECT * FROM requirements WHERE id = ? AND user_id = ?').get(id, userId) as Requirement | undefined;
+}
+
+export function createRequirement(
+  userId: string,
+  description: string,
+  version: string,
+  filePath: string,
+  fileType: string,
+  executionNode?: string
+): Requirement {
+  const db = getDb();
+  const id = crypto.randomBytes(16).toString('hex');
+  const now = new Date().toISOString().replace('T', ' ').split('.')[0];
+
+  db.prepare(
+    'INSERT INTO requirements (id, description, version, file_path, file_type, status, execution_node, user_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+  ).run(id, description, version, filePath, fileType, 'pending', executionNode || '', userId, now, now);
+
+  return getRequirement(id, userId)!;
+}
+
+export function updateRequirement(
+  id: string,
+  userId: string,
+  updates: {
+    description?: string;
+    version?: string;
+    status?: 'pending' | 'partial' | 'complete';
+    executionNode?: string;
+  }
+): Requirement | undefined {
+  const db = getDb();
+  const existing = getRequirement(id, userId);
+  if (!existing) return undefined;
+
+  const now = new Date().toISOString().replace('T', ' ').split('.')[0];
+  const description = updates.description ?? existing.description;
+  const version = updates.version ?? existing.version;
+  const status = updates.status ?? existing.status;
+  const executionNode = updates.executionNode ?? existing.execution_node;
+
+  db.prepare(
+    'UPDATE requirements SET description = ?, version = ?, status = ?, execution_node = ?, updated_at = ? WHERE id = ? AND user_id = ?'
+  ).run(description, version, status, executionNode, now, id, userId);
+
+  return getRequirement(id, userId);
+}
+
+export function deleteRequirement(id: string, userId: string): boolean {
+  const db = getDb();
+  const result = db.prepare('DELETE FROM requirements WHERE id = ? AND user_id = ?').run(id, userId);
+  return result.changes > 0;
+}
+
 export function closeDb(): void {
   if (db) {
     try {

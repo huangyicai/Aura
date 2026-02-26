@@ -12,6 +12,16 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n";
 import { LanguageToggle } from "./LanguageToggle";
@@ -24,6 +34,7 @@ import {
   MoonIcon,
   SunIcon,
   LogoutIcon,
+  RequirementsIcon,
 } from "@/components/icons/CustomIcons";
 import {
   DropdownMenu,
@@ -32,6 +43,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Logout01Icon, Alert01Icon } from "@hugeicons/core-free-icons";
 
 interface NavRailProps {
   chatListOpen: boolean;
@@ -42,6 +54,7 @@ interface NavRailProps {
 
 const navItems = [
   { href: "/chat", labelKey: "common.newChat", icon: ChatIcon },
+  { href: "/requirements", labelKey: "common.requirements", icon: RequirementsIcon },
   { href: "/extensions", labelKey: "common.plugins", icon: ExtensionsIcon },
   { href: "/settings", labelKey: "common.settings", icon: SettingsIcon },
 ] as const;
@@ -53,6 +66,7 @@ export function NavRail({ chatListOpen, onToggleChatList, hasUpdate, skipPermiss
   const { t } = useLanguage();
   const { logout, user } = useAuth();
   const [mounted, setMounted] = useState(false);
+  const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
   const isChatRoute = pathname === "/chat" || pathname.startsWith("/chat/");
 
   const handleLogout = async () => {
@@ -65,6 +79,7 @@ export function NavRail({ chatListOpen, onToggleChatList, hasUpdate, skipPermiss
     // 清除本地状态
     logout();
     router.push("/login");
+    setLogoutDialogOpen(false);
   };
 
   useEffect(() => {
@@ -118,7 +133,7 @@ export function NavRail({ chatListOpen, onToggleChatList, hasUpdate, skipPermiss
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              onClick={handleLogout}
+              onClick={() => setLogoutDialogOpen(true)}
               className="gap-2 cursor-pointer text-destructive focus:text-destructive"
             >
               <span className="text-base">🚪</span>
@@ -233,7 +248,7 @@ export function NavRail({ chatListOpen, onToggleChatList, hasUpdate, skipPermiss
                 <Button
                   variant="ghost"
                   size="icon"
-                  onClick={handleLogout}
+                  onClick={() => setLogoutDialogOpen(true)}
                   className="h-8 w-8"
                 >
                   <LogoutIcon className="h-4 w-4" />
@@ -245,6 +260,33 @@ export function NavRail({ chatListOpen, onToggleChatList, hasUpdate, skipPermiss
           </>
         )}
       </div>
+
+      {/* Logout Confirmation Dialog */}
+      <AlertDialog open={logoutDialogOpen} onOpenChange={setLogoutDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <HugeiconsIcon icon={Alert01Icon} className="h-5 w-5 text-destructive" />
+              {t("menu.logoutConfirmTitle")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("menu.logoutConfirmDescription")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setLogoutDialogOpen(false)}>
+              {t("menu.logoutCancel")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleLogout}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              <HugeiconsIcon icon={Logout01Icon} className="h-4 w-4 mr-2" />
+              {t("menu.logoutConfirmAction")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </aside>
   );
 }
