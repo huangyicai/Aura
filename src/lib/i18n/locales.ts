@@ -41,6 +41,35 @@ export const translations = {
       openPanel: 'Open panel',
       deleting: 'Deleting...',
     },
+    // Menu
+    menu: {
+      profile: 'Profile',
+      usage: 'Usage',
+      logout: 'Logout',
+    },
+    // Profile
+    profile: {
+      title: 'Profile',
+      description: 'Manage your account info and preferences',
+      accountInfo: 'Account Information',
+      username: 'Username',
+      displayName: 'Display Name',
+      features: 'Features',
+      featuresList: '• View and manage your conversations\n• Use AI assistant for coding and analysis\n• Install and manage extensions\n• Customize system settings',
+    },
+    // Usage
+    usage: {
+      title: 'Usage',
+      description: 'View your account usage statistics',
+      totalChats: 'Total Conversations',
+      totalMessages: 'Total Messages',
+      activeSessions: 'Active Sessions',
+      recentChats: 'Recent Conversations',
+      noChats: 'No conversations yet',
+      unnamedProject: 'Unnamed Project',
+      tips: 'Tips',
+      tipsList: '• Regularly clean up unnecessary conversations\n• Create separate sessions for important projects\n• Use search to quickly find historical conversations\n• Export important conversations as backup',
+    },
     // Theme
     theme: {
       light: 'Light mode',
@@ -452,6 +481,35 @@ export const translations = {
       closePanel: '关闭面板',
       openPanel: '打开面板',
       deleting: '删除中...',
+    },
+    // Menu
+    menu: {
+      profile: '个人中心',
+      usage: '使用情况',
+      logout: '退出登录',
+    },
+    // Profile
+    profile: {
+      title: '个人中心',
+      description: '管理您的账户信息和偏好设置',
+      accountInfo: '账户信息',
+      username: '用户名',
+      displayName: '显示名称',
+      features: '功能说明',
+      featuresList: '• 查看和管理您的对话记录\n• 使用 AI 助手进行代码编写和分析\n• 安装和管理扩展插件\n• 自定义系统设置',
+    },
+    // Usage
+    usage: {
+      title: '使用情况',
+      description: '查看您的账户使用统计信息',
+      totalChats: '对话总数',
+      totalMessages: '消息总数',
+      activeSessions: '活跃会话',
+      recentChats: '最近对话',
+      noChats: '暂无对话记录',
+      unnamedProject: '未命名项目',
+      tips: '使用提示',
+      tipsList: '• 定期清理不需要的对话记录，保持账户整洁\n• 为重要项目创建独立的对话会话\n• 使用搜索功能快速找到历史对话\n• 导出重要的对话内容作为备份',
     },
     // Theme
     theme: {
