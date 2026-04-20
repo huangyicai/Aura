@@ -177,6 +177,7 @@ function migrateDb(db: Database.Database): void {
       { id: crypto.randomBytes(16).toString('hex'), username: 'user2', password: '123456', name: '用户二' },
       { id: crypto.randomBytes(16).toString('hex'), username: 'user3', password: '123456', name: '用户三' },
       { id: crypto.randomBytes(16).toString('hex'), username: 'user4', password: '123456', name: '用户四' },
+
     ];
 
     const insertUser = db.prepare('INSERT INTO users (id, username, password, name, created_at) VALUES (?, ?, ?, ?, ?)');
